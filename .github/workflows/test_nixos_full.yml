@@ -98,6 +98,7 @@ jobs:
             [
               { "name": "system-core", "disk_size": 10240, "timeout_minutes": 45 },
               { "name": "drm", "disk_size": 8192, "timeout_minutes": 45 },
+              { "name": "udev", "disk_size": 8192, "timeout_minutes": 45 },
               { "name": "nix-and-nixos-tools", "disk_size": 8192, "timeout_minutes": 60, "test_timeout_minutes": 30 },
               { "name": "containerization-and-virtualization", "disk_size": 10240, "timeout_minutes": 45 },
               { "name": "networking", "disk_size": 10240, "timeout_minutes": 45 },
@@ -168,6 +169,16 @@ jobs:
                 jq -c \
                   --argjson full_matrix "$FULL_TEST_MATRIX" \
                   '. + [$full_matrix[] | select(.name == "drm")] | unique_by(.name)' \
+                  <<< "$matrix"
+              )"
+            fi
+
+            # Run udev coverage when its systemd configuration or overlay changes.
+            if grep -qE '^distro/etc_nixos/(modules/systemd\.nix$|overlays/systemd/)' /tmp/changed; then
+              matrix="$(
+                jq -c \
+                  --argjson full_matrix "$FULL_TEST_MATRIX" \
+                  '. + [$full_matrix[] | select(.name == "udev")] | unique_by(.name)' \
                   <<< "$matrix"
               )"
             fi
