@@ -1,0 +1,47 @@
+From 7e3b9a1f4c82d605b1e4a9c3d7f20846e5b1c9a2 Mon Sep 17 00:00:00 2001
+From: Asterinas Developers <asterinas@lists.asterinas.dev>
+Date: Thu, 4 Dec 2026 14:42:00 +0800
+Subject: [PATCH] Ignore ENOPROTOOPT for udev monitor socket filters
+
+Asterinas does not yet implement SO_ATTACH_FILTER or SO_DETACH_FILTER.
+sd_device_monitor_filter_update() and sd_device_monitor_filter_remove()
+currently propagate -ENOPROTOOPT, which breaks filtered udev monitoring
+(such as udevadm monitor --subsystem-match/--tag-match) and PID 1 .device
+enumeration.
+
+Ignore ENOPROTOOPT on both socket options while retaining all other errors.
+sd_device_monitor_receive() already performs exact userspace filtering in
+passes_filter(), so monitor filtering semantics remain intact.
+---
+ src/libsystemd/sd-device/device-monitor.c | 10 ++++++++--
+ 1 file changed, 8 insertions(+), 2 deletions(-)
+
+diff --git a/src/libsystemd/sd-device/device-monitor.c b/src/libsystemd/sd-device/device-monitor.c
+--- a/src/libsystemd/sd-device/device-monitor.c
++++ b/src/libsystemd/sd-device/device-monitor.c
+@@ -891,7 +891,10 @@ _public_ int sd_device_monitor_filter_update(sd_device_monitor *m) {
+                 .len = i,
+                 .filter = ins,
+         };
+-        if (setsockopt(m->sock, SOL_SOCKET, SO_ATTACH_FILTER, &filter, sizeof(filter)) < 0)
++        /* Asterinas does not yet implement SO_ATTACH_FILTER; fall back to
++         * userspace filtering in passes_filter() when ENOPROTOOPT is returned. */
++        if (setsockopt(m->sock, SOL_SOCKET, SO_ATTACH_FILTER, &filter, sizeof(filter)) < 0 &&
++            errno != ENOPROTOOPT)
+                 return -errno;
+ 
+         m->filter_uptodate = true;
+@@ -976,7 +979,10 @@ _public_ int sd_device_monitor_filter_remove(sd_device_monitor *m) {
+         m->match_parent_filter = set_free(m->match_parent_filter);
+         m->nomatch_parent_filter = set_free(m->nomatch_parent_filter);
+ 
+-        if (setsockopt(m->sock, SOL_SOCKET, SO_DETACH_FILTER, &filter, sizeof(filter)) < 0)
++        /* Asterinas does not yet implement SO_DETACH_FILTER; ignore ENOPROTOOPT
++         * since no kernel socket filter was attached. */
++        if (setsockopt(m->sock, SOL_SOCKET, SO_DETACH_FILTER, &filter, sizeof(filter)) < 0 &&
++            errno != ENOPROTOOPT)
+                 return -errno;
+ 
+         m->filter_uptodate = true;
+-- 
+2.34.1

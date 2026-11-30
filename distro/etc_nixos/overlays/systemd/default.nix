@@ -4,6 +4,10 @@ final: prev: {
       ./0001-Skip-mount-state-checking.patch
       ./0002-Disable-loop-too-fast-warning.patch
       ./0003-Switch-MS_SLAVE-to-MS_PRIVATE.patch
+      ./0004-Allow-Asterinas-uevents-without-credentials.patch
+      ./0005-Disable-udev-worker-watch-requests.patch
+      ./0006-Fallback-unposix-lock-to-flock-on-EINVAL.patch
+      ./0007-Ignore-ENOPROTOOPT-for-udev-monitor-socket-filters.patch
     ];
 
     postInstall = ''

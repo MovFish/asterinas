@@ -1,0 +1,50 @@
+From 97fc06f5df89ad28260ad0db76967457bfb321dd Mon Sep 17 00:00:00 2001
+From: Asterinas Developers <asterinas@lists.asterinas.dev>
+Date: Mon, 29 Sep 2026 17:10:00 +0800
+Subject: [PATCH] Disable udev worker watch requests on Asterinas
+
+The udev worker waits for a SIGUSR1 acknowledgement when asking the
+manager to add or remove an inotify watch. Asterinas does not yet provide
+the signalfd sender metadata the worker needs to recognize that reply.
+Make both watch entry points no-ops to avoid blocking event processing.
+---
+ src/udev/udev-watch.c | 15 +++------------
+ 1 file changed, 3 insertions(+), 12 deletions(-)
+
+diff --git a/src/udev/udev-watch.c b/src/udev/udev-watch.c
+--- a/src/udev/udev-watch.c
++++ b/src/udev/udev-watch.c
+@@ -641,8 +641,8 @@
+         return sd_event_exit(sd_event_source_get_event(s), 0);
+ }
+ 
+-static int notify_and_wait_signal(UdevWorker *worker, sd_device *dev, const char *msg) {
++static int _unused_ notify_and_wait_signal(UdevWorker *worker, sd_device *dev, const char *msg) {
+         int r;
+ 
+         assert(worker);
+         assert(dev);
+@@ -667,19 +667,10 @@
+         return sd_event_loop(e);
+ }
+ 
+ int udev_watch_begin(UdevWorker *worker, sd_device *dev) {
+-        assert(worker);
+-        assert(dev);
+-
+-        if (device_for_action(dev, SD_DEVICE_REMOVE))
+-                return 0;
+-
+-        return notify_and_wait_signal(worker, dev, "INOTIFY_WATCH_ADD=1");
++        return 0;
+ }
+ 
+ int udev_watch_end(UdevWorker *worker, sd_device *dev) {
+-        assert(worker);
+-        assert(dev);
+-
+-        return notify_and_wait_signal(worker, dev, "INOTIFY_WATCH_REMOVE=1");
++        return 0;
+ }
+-- 
+2.34.1
